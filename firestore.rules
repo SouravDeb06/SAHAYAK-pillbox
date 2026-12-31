@@ -1,0 +1,62 @@
+rules_version = '2';
+
+// Paste these rules into:
+// Firebase Console -> Firestore Database -> Rules -> Publish
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'language', 'updatedAt'])
+        && data.uid == request.auth.uid
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 160
+        && data.photoURL is string && data.photoURL.size() <= 500
+        && data.language in ['en', 'hi', 'bn'];
+    }
+
+    function isValidPillbox(data, userId) {
+      return data.ownerUid == userId
+        && data.medicines is list && data.medicines.size() <= 100
+        && data.takenLogs is map
+        && data.lastActiveDate is string && data.lastActiveDate.size() <= 16
+        && data.language in ['en', 'hi', 'bn']
+        && data.caregiverPhone is string && data.caregiverPhone.size() <= 32
+        && data.alarmEnabled is bool
+        && data.slotTimes is map
+        && data.history is list && data.history.size() <= 14
+        && data.seniorName is string && data.seniorName.size() <= 60
+        && data.caregiverPin is string && data.caregiverPin.size() <= 4
+        && data.onboardingDone is bool
+        && (!('userRole' in data) || data.userRole in ['senior', 'caregiver'])
+        && (!('familyContacts' in data) || (data.familyContacts is list && data.familyContacts.size() <= 10))
+        && data.clientUpdatedAt is number;
+    }
+
+    // Each signed-in user can only read and update their own profile.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create, update: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow delete: if isOwner(userId);
+
+      // Each signed-in user's synced pillbox (medicines, logs, schedule, history, PIN).
+      match /pillbox/{docId} {
+        allow read: if isOwner(userId) && docId == 'current';
+        allow create, update: if isOwner(userId) && docId == 'current' && isValidPillbox(request.resource.data, userId);
+        allow delete: if isOwner(userId) && docId == 'current';
+      }
+    }
+
+    // Deny everything else by default.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

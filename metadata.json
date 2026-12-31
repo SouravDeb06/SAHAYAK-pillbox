@@ -1,0 +1,6 @@
+{
+  "name": "Sahayak — Daily Pillbox",
+  "description": "A visual and voice daily pillbox designed for senior citizens and caregivers with English, Hindi, and Bengali support.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
